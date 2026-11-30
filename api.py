@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import pandas as pd
+from httpx import HTTPError
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -99,7 +100,33 @@ async def auth0_login(request: Request) -> RedirectResponse:
             status_code=503,
             detail="Auth0 is not configured. Set the required environment variables.",
         )
-    return await oauth.auth0.authorize_redirect(request, auth0_callback_url)
+    try:
+        return await oauth.auth0.authorize_redirect(request, auth0_callback_url)
+    except HTTPError:
+        return RedirectResponse(
+            f"{frontend_url}/?{urlencode({'auth_error': 'auth0_connection_failed'})}",
+            status_code=303,
+        )
+
+
+@app.get("/api/auth/signup")
+async def auth0_signup(request: Request) -> RedirectResponse:
+    if not auth_configured:
+        raise HTTPException(
+            status_code=503,
+            detail="Auth0 is not configured. Set the required environment variables.",
+        )
+    try:
+        return await oauth.auth0.authorize_redirect(
+            request,
+            auth0_callback_url,
+            screen_hint="signup",
+        )
+    except HTTPError:
+        return RedirectResponse(
+            f"{frontend_url}/?{urlencode({'auth_error': 'auth0_connection_failed'})}",
+            status_code=303,
+        )
 
 
 @app.get("/api/auth/callback")
@@ -111,6 +138,11 @@ async def auth0_callback(request: Request) -> RedirectResponse:
         )
     try:
         token = await oauth.auth0.authorize_access_token(request)
+    except HTTPError:
+        return RedirectResponse(
+            f"{frontend_url}/?{urlencode({'auth_error': 'auth0_connection_failed'})}",
+            status_code=303,
+        )
     except OAuthError:
         return RedirectResponse(
             f"{frontend_url}/?{urlencode({'auth_error': 'auth0_sign_in_failed'})}",

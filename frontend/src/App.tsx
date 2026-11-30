@@ -7,8 +7,10 @@ import {
   CircleAlert,
   FileSpreadsheet,
   Heart,
+  Layers3,
   LoaderCircle,
   LogOut,
+  Menu,
   MessageSquareText,
   Microscope,
   ShieldCheck,
@@ -16,6 +18,7 @@ import {
   Star,
   Target,
   Upload,
+  UserRound,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
@@ -23,10 +26,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import FuzzyCritterFooter from '@/components/ui/fuzzy-critter-footer'
-import { AnimatedNavFramer } from '@/components/ui/navigation-menu'
+import LiquidGlassExpandableSidebar, { type GlassNavGroup } from '@/components/ui/liquid-glass-expandable-sidebar'
 import { cn } from '@/lib/utils'
 
-type Section = 'overview' | 'evaluate' | 'analyze'
+type Section = 'overview' | 'evaluate' | 'analyze' | 'profile'
 type Sentiment = 'positive' | 'negative' | 'neutral'
 type TestPercent = 20 | 25 | 30 | 35 | 40
 
@@ -60,11 +63,23 @@ const sentimentStyles: Record<Sentiment, { label: string; color: string; bg: str
 
 const percentOptions: TestPercent[] = [20, 25, 30, 35, 40]
 
+const sidebarGroups: GlassNavGroup[] = [
+  {
+    label: 'Workspace',
+    items: [
+      { id: 'overview', label: 'Overview', href: '#overview', icon: <Layers3 /> },
+      { id: 'evaluate', label: 'Evaluation', href: '#evaluate', icon: <BarChart3 /> },
+      { id: 'analyze', label: 'Analyze a review', href: '#analyze', icon: <Microscope /> },
+    ],
+  },
+]
+
 function App() {
   const [auth, setAuth] = useState<AuthState | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [authError, setAuthError] = useState('')
   const [section, setSection] = useState<Section>('overview')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [testPercent, setTestPercent] = useState<TestPercent>(25)
@@ -78,11 +93,27 @@ function App() {
   const evaluationRequest = useRef(0)
 
   useEffect(() => {
+    if (!sidebarOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [sidebarOpen])
+
+  useEffect(() => {
     const queryError = new URLSearchParams(window.location.search).get('auth_error')
     if (queryError) {
       setAuthError(
         queryError === 'auth0_profile_unavailable'
           ? 'Auth0 did not return a user profile. Check the enabled identity attributes in your Auth0 connection.'
+          : queryError === 'auth0_connection_failed'
+            ? 'AmazSense could not reach your Auth0 tenant. Check your internet connection and the AUTH0_DOMAIN value in .env, then try again.'
           : 'Auth0 sign-in did not complete. Please try again.',
       )
       window.history.replaceState({}, document.title, window.location.pathname)
@@ -246,9 +277,17 @@ function App() {
             </p>
           )}
           {auth?.configured ? (
-            <Button className="mt-6 w-full justify-center" onClick={() => window.location.assign('/api/auth/login')}>
-              Continue with Auth0 <ArrowRight className="size-4" />
-            </Button>
+            <>
+              <Button className="mt-6 w-full justify-center" onClick={() => window.location.assign('/api/auth/login')}>
+                Continue with Auth0 <ArrowRight className="size-4" />
+              </Button>
+              <p className="mt-5 text-center text-sm text-[#68756e]">
+                Don&apos;t have an account?{' '}
+                <a className="font-semibold text-[#176b51] underline-offset-4 hover:underline" href="/api/auth/signup">
+                  Create an account
+                </a>
+              </p>
+            </>
           ) : (
             <div className="mt-6 rounded-xl bg-[#f5f7f5] p-4 text-sm leading-6 text-[#59675f]">
               Auth0 sign-in is not configured yet. Add the Auth0 domain, client credentials, and session secret from
@@ -266,9 +305,14 @@ function App() {
 
   return (
     <div className="min-h-screen bg-[#f5f7f5] text-[#17231f]">
-      <header className="border-b border-[#e6ebe7] bg-white/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 py-4 sm:px-8">
-          <a className="flex items-center gap-3" href="#" onClick={() => setSection('overview')}>
+      <motion.header
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: 'easeOut' }}
+        className="sticky top-0 z-40 border-b border-[#e6ebe7] bg-white/95 backdrop-blur-sm"
+      >
+        <div className="mx-auto grid w-full max-w-screen-2xl grid-cols-2 items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] 2xl:gap-5">
+          <a className="col-span-2 row-start-1 flex min-w-0 items-center gap-3 lg:col-span-1 lg:col-start-1" href="#" onClick={() => setSection('overview')}>
             <span className="grid size-10 place-items-center rounded-xl bg-[#176b51] text-white shadow-sm">
               <MessageSquareText size={19} strokeWidth={2.2} />
             </span>
@@ -277,35 +321,128 @@ function App() {
               <span className="block text-[11px] text-[#78847e]">CUSTOMER VOICE, CLEARLY</span>
             </span>
           </a>
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-2 rounded-full bg-[#f1f5f2] px-3 py-2 text-xs text-[#617169] lg:flex">
-              <span className="size-2 rounded-full bg-emerald-500" />
-              TF-IDF + logistic regression
-            </span>
-            <span className="hidden max-w-40 truncate text-xs text-[#617169] sm:inline">{auth.user.name}</span>
-            <Button variant="outline" size="sm" onClick={signOut} aria-label="Sign out">
-              <LogOut className="size-4" /><span className="hidden sm:inline">Sign out</span>
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            aria-label="Open navigation sidebar"
+            aria-controls="workspace-sidebar"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(true)}
+            className="col-span-2 row-start-3 h-11 w-11 justify-self-center rounded-full p-0 lg:col-span-2 lg:col-start-1 lg:row-start-2 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1"
+          >
+            <Menu aria-hidden="true" className="size-5" />
+          </Button>
+          <motion.div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center justify-end gap-3 whitespace-nowrap lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:flex-nowrap lg:justify-self-end">
+            <motion.span
+              initial={{ opacity: 0, x: 8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.24, delay: 0.08 }}
+              className="hidden max-w-[min(16rem,34vw)] min-w-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#f1f5f2] px-3 py-2 text-xs text-[#617169] md:flex"
+            >
+              <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
+              <span className="truncate">TF-IDF + logistic regression</span>
+            </motion.span>
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, x: 8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.24, delay: 0.14 }}
+              onClick={() => {
+                setSection('profile')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+              aria-label={`Open profile for ${auth.user.name}`}
+              aria-current={section === 'profile' ? 'page' : undefined}
+              title="Profile"
+              className="inline-flex max-w-[min(12rem,40vw)] min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#dce5df] bg-white px-3 py-2 text-xs text-[#41554a] transition-colors hover:bg-[#f4f7f4]"
+            >
+              <UserRound aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">{auth.user.name}</span>
+            </motion.button>
+            <motion.div
+              initial={{ opacity: 0, x: 8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.24, delay: 0.2 }}
+              className="shrink-0"
+            >
+              <Button variant="outline" size="sm" onClick={signOut} aria-label="Sign out" className="whitespace-nowrap">
+                <LogOut className="size-4" /><span>Sign out</span>
+              </Button>
+            </motion.div>
+          </motion.div>
         </div>
-      </header>
+      </motion.header>
 
-      <AnimatedNavFramer section={section} onSectionChange={setSection} />
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.div key="workspace-sidebar-overlay" className="fixed inset-0 z-[100]">
+            <motion.button
+              type="button"
+              aria-label="Close navigation sidebar"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSidebarOpen(false)}
+              className="absolute inset-0 h-full w-full border-0 bg-[#102119]/35 p-0 backdrop-blur-[2px]"
+            />
+            <motion.aside
+              id="workspace-sidebar"
+              role="dialog"
+              aria-modal="true"
+              aria-label="AmazSense navigation"
+              initial={{ x: -300, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -300, opacity: 0 }}
+              transition={{ type: 'spring', damping: 26, stiffness: 280 }}
+              className="absolute inset-y-0 left-0 flex items-center p-3 sm:p-5"
+            >
+              <LiquidGlassExpandableSidebar
+                groups={sidebarGroups}
+                brand="AmazSense"
+                brandDetail="Customer voice, clearly"
+                brandIcon={<MessageSquareText />}
+                account={{
+                  id: 'profile',
+                  name: auth.user.name,
+                  detail: auth.user.email || 'Signed-in profile',
+                  initials: auth.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'A',
+                  href: '#profile',
+                }}
+                activeId={section}
+                defaultExpanded
+                theme="light"
+                accent="#176b51"
+                glass={{ blur: 16, opacity: 0.18, saturation: 1.25, tint: '#f4faf6', edge: 0.85, distortion: 18 }}
+                onNavigate={(item, event) => {
+                  event.preventDefault()
+                  setSection(item.id as Section)
+                  setSidebarOpen(false)
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              />
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="mx-auto max-w-7xl px-5 pb-12 sm:px-8">
         <section className="pb-7 pt-10 sm:pt-14">
           <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#658073]">
-            <Sparkles size={14} />
-            Sentiment workspace
+            {section === 'profile' ? <UserRound size={14} /> : <Sparkles size={14} />}
+            {section === 'profile' ? 'Your account' : 'Sentiment workspace'}
           </div>
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
               <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.045em] text-[#14221c] sm:text-5xl">
-                Make every review
-                <span className="text-[#208261]"> count.</span>
+                {section === 'profile' ? (
+                  <>Your <span className="text-[#208261]">profile.</span></>
+                ) : (
+                  <>Make every review <span className="text-[#208261]">count.</span></>
+                )}
               </h1>
               <p className="mt-3 max-w-xl text-sm leading-6 text-[#68756e] sm:text-base">
-                Explore customer sentiment, measure your model, and get a quick read on any review.
+                {section === 'profile'
+                  ? 'View the account details connected to your AmazSense sign-in.'
+                  : 'Explore customer sentiment, measure your model, and get a quick read on any review.'}
               </p>
             </div>
             <Badge variant="outline" className="w-fit gap-2 rounded-full border-[#dce6df] bg-white px-3 py-1.5 text-[#53645b]">
@@ -364,6 +501,7 @@ function App() {
                 onSubmit={analyzeReview}
               />
             )}
+            {section === 'profile' && <ProfilePage user={auth.user} onSignOut={signOut} />}
           </motion.main>
         </AnimatePresence>
 
@@ -380,6 +518,7 @@ function App() {
                 { label: 'Overview', href: '#workspace', onClick: () => navigateFromFooter('overview') },
                 { label: 'Evaluation', href: '#workspace', onClick: () => navigateFromFooter('evaluate') },
                 { label: 'Analyze a review', href: '#workspace', onClick: () => navigateFromFooter('analyze') },
+                { label: 'Profile', href: '#workspace', onClick: () => navigateFromFooter('profile') },
               ],
             },
             {
@@ -401,6 +540,65 @@ function App() {
           legal={[]}
         />
       </div>
+    </div>
+  )
+}
+
+function ProfilePage({
+  user,
+  onSignOut,
+}: {
+  user: NonNullable<AuthState['user']>
+  onSignOut: () => void
+}) {
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
+      <Card>
+        <CardHeader>
+          <CardTitle>Profile information</CardTitle>
+          <CardDescription>Your identity from the account you used to sign in.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="flex items-center gap-4">
+            {user.picture ? (
+              <img src={user.picture} alt="" className="size-14 rounded-full object-cover" />
+            ) : (
+              <span className="grid size-14 place-items-center rounded-full bg-[#eaf4ee] text-[#176b51]">
+                <UserRound className="size-6" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-lg font-semibold text-[#17231f]">{user.name}</p>
+              <p className="truncate text-sm text-[#68756e]">{user.email || 'No email provided'}</p>
+            </div>
+          </div>
+          <dl className="grid gap-4 border-t border-[#edf0ed] pt-5 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-[#87928b]">Name</dt>
+              <dd className="mt-1 text-sm text-[#34463c]">{user.name}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-[#87928b]">Email</dt>
+              <dd className="mt-1 break-all text-sm text-[#34463c]">{user.email || 'No email provided'}</dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Account access</CardTitle>
+          <CardDescription>Manage your current AmazSense session.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm leading-6 text-[#68756e]">
+            Your sign-in is managed securely through Auth0. Signing out ends this session on AmazSense.
+          </p>
+          <Button variant="outline" onClick={onSignOut}>
+            <LogOut className="size-4" /> Sign out
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   )
 }

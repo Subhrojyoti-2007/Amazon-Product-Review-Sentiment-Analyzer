@@ -1,15 +1,16 @@
 import * as React from 'react'
 import { motion, useMotionValueEvent, useScroll } from 'framer-motion'
 import type { Variants } from 'framer-motion'
-import { BarChart3, Layers3, Menu, Microscope } from 'lucide-react'
+import { BarChart3, Layers3, Menu, Microscope, UserRound } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export type WorkspaceSection = 'overview' | 'evaluate' | 'analyze'
+export type WorkspaceSection = 'overview' | 'evaluate' | 'analyze' | 'profile'
 
 const navItems: { id: WorkspaceSection; name: string; icon: typeof Layers3 }[] = [
   { id: 'overview', name: 'Overview', icon: Layers3 },
   { id: 'evaluate', name: 'Evaluation', icon: BarChart3 },
   { id: 'analyze', name: 'Analyze a review', icon: Microscope },
+  { id: 'profile', name: 'Profile', icon: UserRound },
 ]
 
 const EXPAND_SCROLL_THRESHOLD = 80
@@ -59,9 +60,10 @@ const collapsedIconVariants: Variants = {
 interface AnimatedNavFramerProps {
   section: WorkspaceSection
   onSectionChange: (section: WorkspaceSection) => void
+  className?: string
 }
 
-export function AnimatedNavFramer({ section, onSectionChange }: AnimatedNavFramerProps) {
+export function AnimatedNavFramer({ section, onSectionChange, className }: AnimatedNavFramerProps) {
   const [isExpanded, setExpanded] = React.useState(true)
   const { scrollY } = useScroll()
   const lastScrollY = React.useRef(0)
@@ -89,7 +91,7 @@ export function AnimatedNavFramer({ section, onSectionChange }: AnimatedNavFrame
   }
 
   return (
-    <div className="fixed left-1/2 top-6 z-50 -translate-x-1/2">
+    <div className={cn('relative z-50 flex justify-center', className)}>
       <motion.nav
         aria-label="Workspace sections"
         initial={{ y: -80, opacity: 0 }}
