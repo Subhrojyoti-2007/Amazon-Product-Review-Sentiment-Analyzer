@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { motion, useMotionValueEvent, useScroll } from 'framer-motion'
 import type { Variants } from 'framer-motion'
-import { BarChart3, Layers3, Menu, Microscope, UserRound } from 'lucide-react'
+import { BarChart3, Layers3, Menu, Microscope, PanelLeft, UserRound } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export type WorkspaceSection = 'overview' | 'evaluate' | 'analyze' | 'profile'
@@ -60,10 +60,18 @@ const collapsedIconVariants: Variants = {
 interface AnimatedNavFramerProps {
   section: WorkspaceSection
   onSectionChange: (section: WorkspaceSection) => void
+  onOpenSidebar?: () => void
+  sidebarOpen?: boolean
   className?: string
 }
 
-export function AnimatedNavFramer({ section, onSectionChange, className }: AnimatedNavFramerProps) {
+export function AnimatedNavFramer({
+  section,
+  onSectionChange,
+  onOpenSidebar,
+  sidebarOpen = false,
+  className,
+}: AnimatedNavFramerProps) {
   const [isExpanded, setExpanded] = React.useState(true)
   const { scrollY } = useScroll()
   const lastScrollY = React.useRef(0)
@@ -75,12 +83,12 @@ export function AnimatedNavFramer({ section, onSectionChange, className }: Anima
     if (isExpanded && latest > previous && latest > 150) {
       setExpanded(false)
       scrollPositionOnCollapse.current = latest
-    } else if (
-      !isExpanded &&
-      latest < previous &&
-      scrollPositionOnCollapse.current - latest > EXPAND_SCROLL_THRESHOLD
-    ) {
-      setExpanded(true)
+    } else if (!isExpanded) {
+      if (latest > previous) {
+        scrollPositionOnCollapse.current = Math.max(scrollPositionOnCollapse.current, latest)
+      } else if (latest <= 40 || scrollPositionOnCollapse.current - latest > EXPAND_SCROLL_THRESHOLD) {
+        setExpanded(true)
+      }
     }
 
     lastScrollY.current = latest
@@ -105,39 +113,79 @@ export function AnimatedNavFramer({ section, onSectionChange, className }: Anima
           !isExpanded && 'cursor-pointer justify-center',
         )}
       >
-        <motion.div
-          variants={{
-            expanded: { opacity: 1, x: 0, rotate: 0 },
-            collapsed: { opacity: 0, x: -25, rotate: -180 },
-          }}
-          className="flex shrink-0 items-center pl-4 pr-2 text-[#176b51]"
-        >
-          <Layers3 aria-hidden="true" className="size-5" />
-        </motion.div>
-
-        <div className={cn('flex items-center gap-0.5 pr-2 sm:gap-1 sm:pr-3', !isExpanded && 'pointer-events-none')}>
-          {navItems.map(({ id, name, icon: Icon }) => (
+        {onOpenSidebar ? (
+          <motion.div
+            variants={{
+              expanded: { opacity: 1, x: 0 },
+              collapsed: { opacity: 0, x: -25 },
+            }}
+            className={cn('flex shrink-0 items-center pl-2 pr-1', !isExpanded && 'pointer-events-none')}
+          >
             <motion.button
-              key={id}
               type="button"
-              aria-current={section === id ? 'page' : undefined}
-              aria-label={name}
-              variants={itemVariants}
+              aria-label="Open navigation sidebar"
+              aria-controls="workspace-sidebar"
+              aria-expanded={sidebarOpen}
+              title="Open sidebar"
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
               onClick={(event) => {
                 event.stopPropagation()
-                onSectionChange(id)
+                onOpenSidebar()
               }}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-full px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm',
-                section === id
-                  ? 'bg-[#eaf4ee] text-[#176b51]'
-                  : 'text-[#718078] hover:bg-[#f4f7f4] hover:text-[#20342a]',
-              )}
+              className="flex size-8 items-center justify-center rounded-full text-[#176b51] transition-colors hover:bg-[#eaf4ee]"
             >
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="hidden sm:inline">{name}</span>
+              <PanelLeft aria-hidden="true" className="size-4" />
             </motion.button>
-          ))}
+            <span className="ml-1.5 mr-1 h-5 w-px bg-[#e5ebe6]" aria-hidden="true" />
+          </motion.div>
+        ) : (
+          <motion.div
+            variants={{
+              expanded: { opacity: 1, x: 0, rotate: 0 },
+              collapsed: { opacity: 0, x: -25, rotate: -180 },
+            }}
+            className="flex shrink-0 items-center pl-4 pr-2 text-[#176b51]"
+          >
+            <Layers3 aria-hidden="true" className="size-5" />
+          </motion.div>
+        )}
+
+        <div className={cn('flex items-center gap-0.5 pr-2 sm:gap-1 sm:pr-3', !isExpanded && 'pointer-events-none')}>
+          {navItems.map(({ id, name, icon: Icon }) => {
+            const active = section === id
+            return (
+              <motion.button
+                key={id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                aria-label={name}
+                variants={itemVariants}
+                whileHover={isExpanded ? { y: -1 } : undefined}
+                whileTap={isExpanded ? { scale: 0.97 } : undefined}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onSectionChange(id)
+                }}
+                className={cn(
+                  'relative flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3.5 sm:text-sm',
+                  active
+                    ? 'text-[#176b51]'
+                    : 'text-[#718078] hover:bg-[#f4f7f4] hover:text-[#20342a]',
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="animated-nav-active-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-full bg-[#eaf4ee]"
+                  />
+                )}
+                <Icon aria-hidden="true" className="relative z-10 size-4 shrink-0" />
+                <span className="relative z-10 hidden sm:inline">{name}</span>
+              </motion.button>
+            )
+          })}
         </div>
 
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

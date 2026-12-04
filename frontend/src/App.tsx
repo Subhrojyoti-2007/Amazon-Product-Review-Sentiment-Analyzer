@@ -10,10 +10,8 @@ import {
   Layers3,
   LoaderCircle,
   LogOut,
-  Menu,
   MessageSquareText,
   Microscope,
-  ShieldCheck,
   Sparkles,
   Star,
   Target,
@@ -22,11 +20,13 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
+import { LandingPage } from '@/components/LandingPage'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import FuzzyCritterFooter from '@/components/ui/fuzzy-critter-footer'
 import LiquidGlassExpandableSidebar, { type GlassNavGroup } from '@/components/ui/liquid-glass-expandable-sidebar'
+import { AnimatedNavFramer } from '@/components/ui/navigation-menu'
 import { cn } from '@/lib/utils'
 
 type Section = 'overview' | 'evaluate' | 'analyze' | 'profile'
@@ -252,55 +252,7 @@ function App() {
   }
 
   if (!auth || !auth.authenticated || !auth.user) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#f5f7f5] px-5 py-12 text-[#17231f]">
-        <section className="w-full max-w-md rounded-3xl border border-[#e5ebe6] bg-white p-7 shadow-[0_16px_48px_-32px_rgba(27,52,39,0.45)] sm:p-9">
-          <div className="mb-6 flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-[#176b51] text-white">
-              <MessageSquareText size={20} />
-            </span>
-            <div>
-              <h1 className="font-bold tracking-tight">AmazSense</h1>
-              <p className="text-xs text-[#78847e]">CUSTOMER VOICE, CLEARLY</p>
-            </div>
-          </div>
-          <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-[#eaf4ee] text-[#176b51]">
-            <ShieldCheck className="size-6" />
-          </div>
-          <h2 className="text-2xl font-semibold tracking-tight">Sign in to continue</h2>
-          <p className="mt-2 text-sm leading-6 text-[#68756e]">
-            Use your Auth0 account to access review analysis and model evaluation.
-          </p>
-          {authError && (
-            <p role="alert" className="mt-5 rounded-xl border border-[#f0d9cb] bg-[#fff7f1] px-4 py-3 text-sm text-[#8b4a2b]">
-              {authError}
-            </p>
-          )}
-          {auth?.configured ? (
-            <>
-              <Button className="mt-6 w-full justify-center" onClick={() => window.location.assign('/api/auth/login')}>
-                Continue with Auth0 <ArrowRight className="size-4" />
-              </Button>
-              <p className="mt-5 text-center text-sm text-[#68756e]">
-                Don&apos;t have an account?{' '}
-                <a className="font-semibold text-[#176b51] underline-offset-4 hover:underline" href="/api/auth/signup">
-                  Create an account
-                </a>
-              </p>
-            </>
-          ) : (
-            <div className="mt-6 rounded-xl bg-[#f5f7f5] p-4 text-sm leading-6 text-[#59675f]">
-              Auth0 sign-in is not configured yet. Add the Auth0 domain, client credentials, and session secret from
-              <code className="mx-1 rounded bg-white px-1.5 py-0.5 text-xs">.env.example</code>
-              to your environment, then restart the API.
-            </div>
-          )}
-          <p className="mt-5 text-xs leading-5 text-[#89948d]">
-            AmazSense only requests your basic profile and email from Auth0.
-          </p>
-        </section>
-      </main>
-    )
+    return <LandingPage auth={auth} authError={authError} />
   }
 
   return (
@@ -309,11 +261,19 @@ function App() {
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: 'easeOut' }}
-        className="sticky top-0 z-40 border-b border-[#e6ebe7] bg-white/95 backdrop-blur-sm"
+        className="border-b border-[#e6ebe7] bg-white/95 backdrop-blur-sm"
       >
-        <div className="mx-auto grid w-full max-w-screen-2xl grid-cols-2 items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] 2xl:gap-5">
-          <a className="col-span-2 row-start-1 flex min-w-0 items-center gap-3 lg:col-span-1 lg:col-start-1" href="#" onClick={() => setSection('overview')}>
-            <span className="grid size-10 place-items-center rounded-xl bg-[#176b51] text-white shadow-sm">
+        <div className="mx-auto flex w-full max-w-screen-2xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
+          <a
+            className="flex min-w-0 shrink-0 items-center gap-3"
+            href="#"
+            onClick={(event) => {
+              event.preventDefault()
+              setSection('overview')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#176b51] text-white shadow-sm">
               <MessageSquareText size={19} strokeWidth={2.2} />
             </span>
             <span>
@@ -321,17 +281,7 @@ function App() {
               <span className="block text-[11px] text-[#78847e]">CUSTOMER VOICE, CLEARLY</span>
             </span>
           </a>
-          <Button
-            variant="outline"
-            aria-label="Open navigation sidebar"
-            aria-controls="workspace-sidebar"
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen(true)}
-            className="col-span-2 row-start-3 h-11 w-11 justify-self-center rounded-full p-0 lg:col-span-2 lg:col-start-1 lg:row-start-2 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1"
-          >
-            <Menu aria-hidden="true" className="size-5" />
-          </Button>
-          <motion.div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center justify-end gap-3 whitespace-nowrap lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:flex-nowrap lg:justify-self-end">
+          <motion.div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3 whitespace-nowrap">
             <motion.span
               initial={{ opacity: 0, x: 8 }}
               animate={{ opacity: 1, x: 0 }}
@@ -346,6 +296,8 @@ function App() {
               initial={{ opacity: 0, x: 8 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.24, delay: 0.14 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => {
                 setSection('profile')
                 window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -353,7 +305,12 @@ function App() {
               aria-label={`Open profile for ${auth.user.name}`}
               aria-current={section === 'profile' ? 'page' : undefined}
               title="Profile"
-              className="inline-flex max-w-[min(12rem,40vw)] min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#dce5df] bg-white px-3 py-2 text-xs text-[#41554a] transition-colors hover:bg-[#f4f7f4]"
+              className={cn(
+                'inline-flex max-w-[min(12rem,40vw)] min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 text-xs transition-colors',
+                section === 'profile'
+                  ? 'border-[#b9dcc9] bg-[#eaf4ee] text-[#176b51]'
+                  : 'border-[#dce5df] bg-white text-[#41554a] hover:bg-[#f4f7f4]',
+              )}
             >
               <UserRound aria-hidden="true" className="size-4 shrink-0" />
               <span className="truncate">{auth.user.name}</span>
@@ -362,15 +319,28 @@ function App() {
               initial={{ opacity: 0, x: 8 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.24, delay: 0.2 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               className="shrink-0"
             >
               <Button variant="outline" size="sm" onClick={signOut} aria-label="Sign out" className="whitespace-nowrap">
-                <LogOut className="size-4" /><span>Sign out</span>
+                <LogOut className="size-4" /><span className="hidden sm:inline">Sign out</span>
               </Button>
             </motion.div>
           </motion.div>
         </div>
       </motion.header>
+
+      <AnimatedNavFramer
+        section={section}
+        onSectionChange={(nextSection) => {
+          setSection(nextSection)
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        onOpenSidebar={() => setSidebarOpen(true)}
+        sidebarOpen={sidebarOpen}
+        className="sticky top-3 z-40 mt-4 px-4"
+      />
 
       <AnimatePresence>
         {sidebarOpen && (
@@ -425,7 +395,7 @@ function App() {
       </AnimatePresence>
 
       <div className="mx-auto max-w-7xl px-5 pb-12 sm:px-8">
-        <section className="pb-7 pt-10 sm:pt-14">
+        <section className="pb-7 pt-8 sm:pt-10">
           <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#658073]">
             {section === 'profile' ? <UserRound size={14} /> : <Sparkles size={14} />}
             {section === 'profile' ? 'Your account' : 'Sentiment workspace'}
